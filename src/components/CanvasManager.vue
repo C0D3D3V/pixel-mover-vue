@@ -2,6 +2,15 @@
   <div class="p-4 space-y-6">
     <!-- Canvas wrapper -->
     <div class="w-full flex justify-center">
+      <!-- Menu toggle button -->
+      <button
+        class="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black transition"
+        @click="toggleMenu"
+      >
+        <span v-if="!menuOpen">☰</span>
+        <span v-else>✕</span>
+      </button>
+
       <div class="relative bg-white" :style="canvasStyle">
         <!-- Image -->
         <div
@@ -25,90 +34,156 @@
       </div>
     </div>
 
-    <!-- Control panel BELOW canvas -->
-    <div class="space-y-4 max-w-xl mx-auto">
-      <div>
-        <label>Screen Size:</label>
-        <input
-          type="number"
-          v-model.number="screen.width"
-          readonly
-          class="border p-1 w-20"
-        />
-        x
-        <input
-          type="number"
-          v-model.number="screen.height"
-          readonly
-          class="border p-1 w-20"
-        />
-      </div>
+    <!-- Menu overlay -->
+    <div
+      v-if="menuOpen"
+      class="absolute inset-0 z-10 flex items-center justify-center"
+    >
+      <div class="menu-panel">
+        <!-- FORM START -->
+        <div class="space-y-4 max-w-xl mx-auto">
+          <div class="menu-group">
+            <label>Screen Size:</label>
+            <div class="menu-readonly">
+              {{ screen.width }} × {{ screen.height }}
+            </div>
+          </div>
 
-      <div>
-        <label>Image Position:</label>
-        <input
-          type="number"
-          v-model.number="image.x_pos"
-          @blur="updatePosition"
-          class="border p-1 w-20"
-        />
-        x
-        <input
-          type="number"
-          v-model.number="image.y_pos"
-          @blur="updatePosition"
-          class="border p-1 w-20"
-        />
-      </div>
+          <div class="menu-group">
+            <label>Image Position:</label>
+            <div class="flex items-center gap-2 w-full">
+              <input
+                type="number"
+                v-model.number="image.x_pos"
+                @blur="updatePosition"
+                class="menu-input flex-1"
+              />
+              <span class="menu-separator">×</span>
+              <input
+                type="number"
+                v-model.number="image.y_pos"
+                @blur="updatePosition"
+                class="menu-input flex-1"
+              />
+            </div>
+          </div>
 
-      <div>
-        <label>Image Size:</label>
-        <input
-          type="number"
-          v-model.number="image.width"
-          @blur="updateSize"
-          class="border p-1 w-20"
-        />
-        x
-        <input
-          type="number"
-          v-model.number="image.height"
-          @blur="updateSize"
-          class="border p-1 w-20"
-        />
-        <button class="ml-2 p-1 border" @click="resetSize">Reset</button>
-      </div>
+          <div class="menu-group">
+            <label>Image Size:</label>
+            <div class="flex items-center gap-2">
+              <input
+                type="number"
+                v-model.number="image.width"
+                @blur="updateSize"
+                class="menu-input flex-1"
+              />
+              <span class="menu-separator">×</span>
+              <input
+                type="number"
+                v-model.number="image.height"
+                @blur="updateSize"
+                class="menu-input flex-1"
+              />
+            </div>
 
-      <div>
-        <label>Image Index:</label>
-        <input
-          type="number"
-          v-model.number="imageIndex"
-          @blur="updateIndex"
-          class="border p-1 w-20"
-        />
-      </div>
+            <button class="menu-button w-full" @click="resetSize">Reset</button>
+          </div>
 
-      <div>
-        <label>FPS:</label>
-        <input
-          type="number"
-          v-model.number="fps"
-          @blur="updateFps"
-          class="border p-1 w-20"
-          step="0.1"
-        />
-      </div>
+          <div class="menu-group">
+            <label>Image Index:</label>
+            <input
+              type="number"
+              v-model.number="imageIndex"
+              @blur="updateIndex"
+              class="menu-input"
+            />
+          </div>
 
-      <div>
-        <button class="border p-1" @click="toggleTick">Toggle Tick</button>
-      </div>
+          <div class="menu-group">
+            <label>FPS:</label>
+            <input
+              type="number"
+              v-model.number="fps"
+              @blur="updateFps"
+              class="menu-input"
+              step="0.1"
+            />
+          </div>
 
-      <form @submit.prevent="uploadImages">
-        <label>Upload Images:</label>
-        <input type="file" multiple @change="handleFiles" />
-        <button type="submit" class="border p-1 mt-2">Upload</button>
-      </form>
+          <div class="menu-group">
+            <button class="menu-button w-full" @click="toggleTick">
+              Toggle Tick
+            </button>
+          </div>
+
+          <div class="menu-group">
+            <label>Images</label>
+
+            <!-- Hidden file input -->
+            <input
+              ref="fileInput"
+              type="file"
+              multiple
+              class="hidden"
+              @change="handleFiles"
+            />
+
+            <!-- Button -->
+            <button class="menu-button w-full" @click="fileInput?.click()">
+              Dateien auswählen
+            </button>
+
+            <!-- Drop area -->
+            <div class="drop-area" @dragover.prevent @drop.prevent="handleDrop">
+              <!-- Empty state -->
+              <p v-if="!filesToUpload.length" class="drop-placeholder">
+                Dateien hier ablegen
+              </p>
+
+              <!-- Preview grid -->
+              <div v-else class="preview-grid">
+                <div
+                  v-for="(file, index) in filesToUpload"
+                  :key="file.name + index"
+                  class="preview-item"
+                >
+                  <!-- Image preview -->
+                  <img
+                    v-if="file.type.startsWith('image/')"
+                    :src="getPreviewUrl(file)"
+                    class="preview-image"
+                  />
+
+                  <!-- Non-image fallback -->
+                  <div v-else class="preview-fallback">
+                    {{ file.name }}
+                  </div>
+
+                  <!-- Remove button -->
+                  <button class="remove-button" @click.stop="removeFile(index)">
+                    ✕
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <p
+              v-if="filesToUpload.length"
+              class="text-xs opacity-60 text-center"
+            >
+              {{ filesToUpload.length }} Datei(en) ausgewählt
+            </p>
+            <button
+              type="button"
+              class="menu-button menu-button-primary w-full mt-3"
+              :disabled="!filesToUpload.length || loading"
+              @click="uploadImages"
+            >
+              Upload starten
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -144,6 +219,12 @@ const scale = computed(() => {
   return (containerWidth.value - margin * 2) / screen.width;
 });
 
+const menuOpen = ref(false);
+
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value;
+}
+
 const canvasStyle = computed<CSSProperties>(() => ({
   width: `${screen.width * scale.value}px`,
   height: `${screen.height * scale.value}px`,
@@ -159,6 +240,35 @@ const imageStyle = computed<CSSProperties>(() => ({
 
 const filesToUpload = ref<File[]>([]);
 
+const fileInput = ref<HTMLInputElement | null>(null);
+
+const previewUrls = new Map<File, string>();
+
+function handleDrop(e: DragEvent) {
+  if (!e.dataTransfer?.files) return;
+
+  const newFiles = Array.from(e.dataTransfer.files);
+  filesToUpload.value.push(...newFiles);
+}
+
+function getPreviewUrl(file: File) {
+  if (!previewUrls.has(file)) {
+    previewUrls.set(file, URL.createObjectURL(file));
+  }
+  return previewUrls.get(file)!;
+}
+
+function removeFile(index: number) {
+  const file = filesToUpload.value[index];
+  if (!file) return;
+
+  const url = previewUrls.get(file);
+  if (url) URL.revokeObjectURL(url);
+
+  previewUrls.delete(file);
+  filesToUpload.value.splice(index, 1);
+}
+
 function updateContainerWidth() {
   containerWidth.value = window.innerWidth;
 }
@@ -171,6 +281,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener("resize", updateContainerWidth);
+  previewUrls.forEach((url) => URL.revokeObjectURL(url));
 });
 
 async function fetchData() {
@@ -340,6 +451,8 @@ function handleFiles(e: Event) {
 }
 async function uploadImages() {
   if (!filesToUpload.value.length) return;
+  menuOpen.value = false;
+
   const formData = new FormData();
   for (const file of filesToUpload.value) formData.append("images", file);
   loading.value = true;
