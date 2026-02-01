@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount } from "vue";
+import { computed, reactive, ref, onMounted, onBeforeUnmount } from "vue";
 import ImageLayer from "./ImageLayer.vue";
 import type { CSSProperties } from "vue";
 import type { ImageInfo } from "@/types/image";
@@ -38,23 +38,37 @@ const props = defineProps<{
   screen: { width: number; height: number };
   loading: boolean;
 }>();
+
 const image = defineModel<ImageInfo>("image", {
   required: true,
 });
 const menuOpen = defineModel<boolean>("menuOpen", {
   required: true,
 });
+
 const emit = defineEmits<{
   "update-position": [];
   "update-size": [];
 }>();
 
-const margin = 32;
-const containerWidth = ref(window.innerWidth);
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value;
+}
 
-const scale = computed(
-  () => (containerWidth.value - margin * 2) / props.screen.width,
-);
+const margin = 32;
+
+const viewport = reactive({
+  width: window.innerWidth,
+  height: window.innerHeight,
+});
+
+const scale = computed(() => {
+  const scaleByWidth = (viewport.width - margin * 2) / props.screen.width;
+  const scaleByHeight = (viewport.height - margin * 2) / props.screen.height;
+
+  // pick the smaller one so BOTH fit
+  return Math.min(scaleByWidth, scaleByHeight);
+});
 
 const canvasStyle = computed<CSSProperties>(() => ({
   width: `${props.screen.width * scale.value}px`,
@@ -62,14 +76,15 @@ const canvasStyle = computed<CSSProperties>(() => ({
   border: "1px solid black",
 }));
 
-function toggleMenu() {
-  menuOpen.value = !menuOpen.value;
+function updateViewport() {
+  viewport.width = window.innerWidth;
+  viewport.height = window.innerHeight;
 }
 
-function updateWidth() {
-  containerWidth.value = window.innerWidth;
-}
-
-onMounted(() => window.addEventListener("resize", updateWidth));
-onBeforeUnmount(() => window.removeEventListener("resize", updateWidth));
+onMounted(() => {
+  window.addEventListener("resize", updateViewport);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", updateViewport);
+});
 </script>
