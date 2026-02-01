@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, onMounted, onBeforeUnmount } from "vue";
+import { computed, reactive, onMounted, onBeforeUnmount } from "vue";
 import ImageLayer from "./ImageLayer.vue";
 import type { CSSProperties } from "vue";
 import type { ImageInfo } from "@/types/image";
